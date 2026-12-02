@@ -165,7 +165,10 @@ export interface InstancedObject extends THREE.Object3D {
   count: number;
   boundingBox: THREE.Box3 | null;
   clusters?: GLTSCluster[] | undefined;
-  /** Set after editing `clusters` in place, by whoever edited them; an object that reads it clears it. */
+  /**
+   * Set after editing `clusters` in place. An object that reads it holds it from construction, false until set, and
+   * clears it once it takes the clusters in.
+   */
   clustersNeedUpdate?: boolean;
   computeBoundingBox(): void;
 }
@@ -177,7 +180,7 @@ export interface InstancedObject extends THREE.Object3D {
  */
 export type GLTSInstances = GLTSScene & Omit<InstancedObject, keyof THREE.Object3D> & {
   count: number;
-  /** Set after editing `clusters` in place: it reaches the instanced objects that read the flag with the next forward. */
+  /** Set after editing `clusters` in place; the instanced objects that read it get it when the scene's world matrix next updates. */
   clustersNeedUpdate: boolean;
   /** Bounds the instances by the asset's bounds at each of the first `count` matrices in `instanceMatrix.array`. */
   computeBoundingBox(): void;
