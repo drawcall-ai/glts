@@ -144,8 +144,7 @@ export type GLTSScene =
 /**
  * A range of instances, `count` from `start`, which draw inside `boundingBox` in the instances' local space, with the
  * smallest and largest scale of their matrices when known. A node's clusters are disjoint, in any order, which a
- * consumer may draw them in. glts forwards them by reference; whoever draws them validates them. Set
- * `clustersNeedUpdate` on the node after editing them in place.
+ * consumer may draw them in. glts forwards them by reference; whoever draws them validates them.
  */
 export interface GLTSCluster {
   start: number;
