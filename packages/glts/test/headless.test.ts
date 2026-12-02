@@ -129,6 +129,27 @@ it("runs browser code that needs canvases, decoded images, and module workers", 
   expect(descriptors()).toEqual(before);
 });
 
+it("ends the classic and module workers a session leaves running", async () => {
+  const ticking = "setInterval(() => postMessage(0), 1);";
+  const module = join(directory, "ticking.js");
+  await writeFile(module, ticking);
+  let messages = 0;
+  await withHeadless(options, async () => {
+    const started = [
+      new Worker(`data:text/javascript,${encodeURIComponent(ticking)}`),
+      new Worker(pathToFileURL(module), { type: "module" }),
+    ].map((worker) => new Promise((resolve) => {
+      worker.onmessage = () => { messages++; resolve(undefined); };
+    }));
+    await Promise.all(started);
+  });
+  // Messages posted before termination may still arrive.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const ended = messages;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(messages).toBe(ended);
+});
+
 /** A WebGPU renderer on `canvas` and an orthographic camera viewing the unit square at the origin. */
 async function view(canvas: unknown): Promise<{ renderer: THREE.WebGPURenderer; camera: THREE.OrthographicCamera }> {
   // Three's DOM canvas types exclude native canvases; its constructor checks the actual API.

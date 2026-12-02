@@ -9,7 +9,7 @@ import { GLTSLoader } from "../loader/index.js";
 import type { GLTSLoaderOptions } from "../types.js";
 import { canvasClass } from "./canvas.js";
 import { setGlobals } from "./globals.js";
-import { moduleWorkers } from "./workers.js";
+import { sessionWorkers } from "./workers.js";
 
 interface HeadlessOptions {
   /** Native packages resolve from this file or project directory. */
@@ -82,8 +82,8 @@ async function run<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas
     cleanups.push(() => hooks.deregister());
     const canvas = await createCanvas(options.size, options.size);
     cleanups.push(() => canvas.dispose());
-    // The canvas installs a classic Worker, which this extends until it is disposed.
-    const workers = moduleWorkers(Reflect.get(globalThis, "Worker"));
+    // Classic workers are @drawcall/webgpu's, which it installs on import.
+    const workers = sessionWorkers(globalThis.Worker);
     cleanups.push(workers.dispose, setGlobals({ Worker: workers.Worker }));
     const manager = new LoadingManager();
     if (options.resolveURL) manager.setURLModifier(options.resolveURL);
