@@ -29,7 +29,7 @@ export function addInstancing(
 
   /** Forwards the data to the targets; returns whether their culling spheres may no longer fit. */
   const forward = (): boolean => {
-    const { instanceMatrix: matrix, instanceColor: color, count, boundingBox, clusters } = instances;
+    const { instanceMatrix: matrix, instanceColor: color, count, boundingBox, clusters, clustersNeedUpdate } = instances;
     // InstancedMesh holds 3 floats per color; WGSL storage pads a color to 4.
     if (matrix.itemSize !== 16 || (color && color.itemSize !== (color instanceof THREE.StorageInstancedBufferAttribute ? 4 : 3))) {
       throw new TypeError("GLTS instanceMatrix must hold 16 floats per instance, and instanceColor 3, or 4 in storage");
@@ -43,10 +43,12 @@ export function addInstancing(
     forwarded = { targets: current, matrix, color, count, version: matrix.version };
     for (const target of current) {
       Object.assign(target, { instanceMatrix: matrix, instanceColor: color, count, boundingBox, clusters });
+      if (clustersNeedUpdate && "clustersNeedUpdate" in target) target.clustersNeedUpdate = true;
       // Three bakes an InstancedMesh's attributes into its shaders, which only its `dispose` event rebuilds; replacing
       // the mesh instead would leave the script's references to it stale.
       if (replaced && target instanceof THREE.InstancedMesh) target.dispatchEvent({ type: "dispose" });
     }
+    instances.clustersNeedUpdate = false;
     return !last || replaced || current !== last.targets || matrix.version !== last.version || count !== last.count;
   };
 
@@ -56,6 +58,7 @@ export function addInstancing(
     count: initialCount,
     boundingBox: null,
     clusters: undefined,
+    clustersNeedUpdate: false,
     computeBoundingBox(): void {
       const box = instances.boundingBox ?? new THREE.Box3();
       // Unset, so InstancedMesh targets compute boxes of their own rather than into the host's.

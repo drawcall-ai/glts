@@ -144,7 +144,8 @@ export type GLTSScene =
 /**
  * A range of instances, `count` from `start`, which draw inside `boundingBox` in the instances' local space, with the
  * smallest and largest scale of their matrices when known. A node's clusters are disjoint, in any order, which a
- * consumer may draw them in. glts forwards them by reference; whoever draws them validates them.
+ * consumer may draw them in. glts forwards them by reference; whoever draws them validates them. Set
+ * `clustersNeedUpdate` on the node after editing them in place.
  */
 export interface GLTSCluster {
   start: number;
@@ -164,6 +165,8 @@ export interface InstancedObject extends THREE.Object3D {
   count: number;
   boundingBox: THREE.Box3 | null;
   clusters?: GLTSCluster[] | undefined;
+  /** Set after editing `clusters` in place, by whoever edited them; an object that reads it clears it. */
+  clustersNeedUpdate?: boolean;
   computeBoundingBox(): void;
 }
 
@@ -174,6 +177,8 @@ export interface InstancedObject extends THREE.Object3D {
  */
 export type GLTSInstances = GLTSScene & Omit<InstancedObject, keyof THREE.Object3D> & {
   count: number;
+  /** Set after editing `clusters` in place: it reaches the instanced objects that read the flag with the next forward. */
+  clustersNeedUpdate: boolean;
   /** Bounds the instances by the asset's bounds at each of the first `count` matrices in `instanceMatrix.array`. */
   computeBoundingBox(): void;
   getColorAt(index: number, color: THREE.Color): THREE.Color;

@@ -32,6 +32,7 @@ it("forwards the host's instancing data to the asset's instanced objects", async
     override count = 1;
     boundingBox: THREE.Box3 | null = null;
     clusters: GLTSCluster[] | undefined;
+    clustersNeedUpdate = false;
     computeBoundingBox(): void {}
   } };
   const loader = serve({ "asset.glts": `import { Crowd } from "library";\n${script(instancedMesh, "new Crowd()")}` }, library);
@@ -55,6 +56,14 @@ it("forwards the host's instancing data to the asset's instanced objects", async
   expect(Reflect.get(target, "clusters")).toBe(clusters);
   expect(crowd.clusters).toBe(clusters);
   expect(target.boundingSphere).toEqual(box.getBoundingSphere(new THREE.Sphere()));
+  expect(crowd.clustersNeedUpdate).toBe(false);
+
+  clusters.push({ start: 2, count: 1, boundingBox: box });
+  node.clustersNeedUpdate = true;
+  node.updateMatrixWorld();
+  expect(crowd.clustersNeedUpdate).toBe(true);
+  expect(Object.hasOwn(target, "clustersNeedUpdate")).toBe(false);
+  expect(node.clustersNeedUpdate).toBe(false);
 });
 
 it("forwards the host's colors as they are, rebuilding the targets once they appear", async () => {
