@@ -89,7 +89,7 @@ async function run<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas
     if (options.resolveURL) manager.setURLModifier(options.resolveURL);
     const loader = new GLTSLoader(manager, options.loader);
     cleanups.push(() => loader.dispose());
-    return await use(loader, canvas);
+    return await Promise.race([use(loader, canvas), workers.failure]);
   } catch (error) {
     failures.push(error);
     throw error;

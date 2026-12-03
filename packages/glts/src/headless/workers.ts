@@ -48,10 +48,8 @@ class ModuleWorker extends EventTarget {
     this.#thread.on("message", (data: unknown) => this.#dispatch(new MessageEvent("message", { data }), this.onmessage));
     this.#thread.on("messageerror", (data: unknown) => this.#dispatch(new MessageEvent("messageerror", { data }), this.onmessageerror));
     this.#thread.on("error", (error: Error) => {
-      // Node has no ErrorEvent; workers read the message as from one. Browsers report errors nobody handles.
-      const event = Object.assign(new Event("error", { cancelable: true }), { error, message: error.message });
-      this.#dispatch(event, this.onerror);
-      if (!event.defaultPrevented) console.error(error);
+      // Node has no ErrorEvent; workers read the message as from one.
+      this.#dispatch(Object.assign(new Event("error", { cancelable: true }), { error, message: error.message }), this.onerror);
     });
   }
 
@@ -72,18 +70,30 @@ class ModuleWorker extends EventTarget {
 }
 
 /**
- * A `Worker` constructor that runs module workers in Node threads and classic ones as `classic` does, and `dispose`,
- * which terminates the workers it made: their threads would otherwise keep the process running.
+ * A `Worker` constructor that runs module workers in Node threads and classic ones as `classic` does; `failure`, which
+ * rejects with the first worker error no handler cancels, since loaders waiting on the failed task would otherwise wait
+ * forever; and `dispose`, which terminates the workers it made: their threads would otherwise keep the process running.
  */
-export function sessionWorkers(classic: typeof Worker): { Worker: unknown; dispose: () => void } {
-  const made = new Set<{ terminate(): void }>();
+export function sessionWorkers(classic: typeof Worker): { Worker: unknown; failure: Promise<never>; dispose: () => void } {
+  const made: { terminate(): void }[] = [];
+  let fail: (error: unknown) => void = () => {};
+  const failure = new Promise<never>((_, reject) => { fail = reject; });
+  // Rejections after the session settled have nobody to reach.
+  failure.catch(() => {});
   function create(url: string | URL, options?: WorkerOptions): object {
     const worker = options?.type === "module" ? new ModuleWorker(url) : new classic(url, options);
-    made.add(worker);
+    worker.addEventListener("error", (event) => {
+      if (event.defaultPrevented) return;
+      // Reported as the session's failure rather than logged.
+      event.preventDefault();
+      fail("error" in event ? event.error : event);
+    });
+    made.push(worker);
     return worker;
   }
   return {
     Worker: create,
+    failure,
     dispose: () => { for (const worker of made) worker.terminate(); },
   };
 }

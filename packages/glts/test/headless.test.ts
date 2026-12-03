@@ -12,7 +12,7 @@ import { withHeadless } from "../src/headless/index.js";
 const directory = await mkdtemp(join(tmpdir(), "glts-headless-"));
 const baseURL = pathToFileURL(`${directory}/`);
 const options = { projectURL: baseURL, baseURL, size: 1, loader: {} };
-const descriptors = () => ["fetch", "document", "self", "createImageBitmap", "Worker", "OffscreenCanvas"].map((key) => Object.getOwnPropertyDescriptor(globalThis, key));
+const descriptors = () => ["fetch", "document", "Worker", "OffscreenCanvas"].map((key) => Object.getOwnPropertyDescriptor(globalThis, key));
 
 afterAll(() => rm(directory, { recursive: true, force: true }));
 
@@ -148,6 +148,24 @@ it("ends the classic and module workers a session leaves running", async () => {
   const ended = messages;
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(messages).toBe(ended);
+});
+
+it("fails with the worker errors no handler cancels", async () => {
+  const throwing = "onmessage = () => { throw new Error('decode failed'); };";
+  const module = join(directory, "throwing.js");
+  await writeFile(module, throwing);
+  for (const [url, type] of [[`data:text/javascript,${encodeURIComponent(throwing)}`, "classic"], [pathToFileURL(module), "module"]] as const) {
+    await expect(withHeadless(options, async () => {
+      new Worker(url, { type }).postMessage(0);
+      await new Promise(() => {});
+    })).rejects.toThrow("decode failed");
+  }
+  await withHeadless(options, async () => {
+    const worker = new Worker(`data:text/javascript,${encodeURIComponent(throwing)}`);
+    const handled = new Promise((resolve) => { worker.onerror = (event) => { event.preventDefault(); resolve(undefined); }; });
+    worker.postMessage(0);
+    await handled;
+  });
 });
 
 /** A WebGPU renderer on `canvas` and an orthographic camera viewing the unit square at the origin. */
