@@ -82,7 +82,7 @@ async function run<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas
     cleanups.push(() => hooks.deregister());
     const canvas = await createCanvas(options.size, options.size);
     cleanups.push(() => canvas.dispose());
-    // Classic workers are @drawcall/webgpu's, which it installs on import.
+    // Classic workers run as the global Worker does, which @drawcall/webgpu adds where missing.
     const workers = sessionWorkers(globalThis.Worker);
     cleanups.push(workers.dispose, setGlobals({ Worker: workers.Worker }));
     const manager = new LoadingManager();
