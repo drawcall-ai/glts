@@ -48,8 +48,9 @@ class ModuleWorker extends EventTarget {
     this.#thread.on("message", (data: unknown) => this.#dispatch(new MessageEvent("message", { data }), this.onmessage));
     this.#thread.on("messageerror", (data: unknown) => this.#dispatch(new MessageEvent("messageerror", { data }), this.onmessageerror));
     this.#thread.on("error", (error: Error) => {
-      // Node has no ErrorEvent; workers read the message as from one.
-      this.#dispatch(Object.assign(new Event("error", { cancelable: true }), { error, message: error.message }), this.onerror);
+      // Node has no ErrorEvent; workers read the message as from one. Browsers report the errors nobody cancels.
+      const event = Object.assign(new Event("error", { cancelable: true }), { error, message: error.message });
+      if (this.#dispatch(event, this.onerror)) console.error(error);
     });
   }
 
@@ -63,10 +64,9 @@ class ModuleWorker extends EventTarget {
     void this.#thread.terminate();
   }
 
-  #dispatch<T extends Event>(event: T, handler: ((event: T) => void) | null): void {
+  #dispatch<T extends Event>(event: T, handler: ((event: T) => void) | null): boolean {
     handler?.call(this, event);
-    // Browsers report the errors nobody cancels.
-    if (this.dispatchEvent(event) && event.type === "error") console.error(Reflect.get(event, "error"));
+    return this.dispatchEvent(event);
   }
 }
 
@@ -77,7 +77,7 @@ class ModuleWorker extends EventTarget {
 export function sessionWorkers(classic: typeof Worker): {
   Worker: unknown;
   /**
-   * Settles as `work` does, or rejects first with an error event of the workers that no listener cancels, since a load
+   * Settles as `work` does, or rejects first with the error of a worker error event no listener cancels, since a load
    * waiting on the failed task would never settle. Other error events are logged, as browsers do.
    */
   race: <T>(work: Promise<T>) => Promise<T>;
@@ -87,7 +87,8 @@ export function sessionWorkers(classic: typeof Worker): {
   let fail: ((error: unknown) => void) | undefined;
   function create(url: string | URL, options?: WorkerOptions): object {
     const worker = options?.type === "module" ? new ModuleWorker(url) : new classic(url, options);
-    // Decided after every listener ran, as the workers dispatch their error events through it.
+    // Decided after every listener ran, as the workers dispatch their error events through it; cancelled, so the worker
+    // does not also log the error the session fails with.
     const dispatch = worker.dispatchEvent.bind(worker);
     worker.dispatchEvent = (event) => {
       const uncancelled = dispatch(event);
