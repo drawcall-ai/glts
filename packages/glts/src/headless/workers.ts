@@ -78,7 +78,7 @@ export function sessionWorkers(classic: typeof Worker): {
   Worker: unknown;
   /**
    * Settles as `work` does, or rejects first with the error of a worker error event no listener cancels, since a load
-   * waiting on the failed task would never settle. Other error events are logged, as browsers do.
+   * waiting on the failed task would never settle. Outside it, error events no listener cancels are logged, as browsers do.
    */
   race: <T>(work: Promise<T>) => Promise<T>;
   dispose: () => void;

@@ -26,7 +26,8 @@ let active = false;
 
 /**
  * Supplies the Node asset-loading environment of CLI rendering and export: a WebGPU canvas, file fetches, a
- * document making 2D canvases, OffscreenCanvas, ImageBitmaps they draw, and module workers.
+ * document making 2D canvases, OffscreenCanvas, ImageBitmaps they draw, and workers, module ones included, that end
+ * with the session and fail it with the errors no listener cancels.
  */
 export async function withHeadless<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas: GPUCanvas) => Promise<T>): Promise<T> {
   if (active) throw new Error("A headless GLTS session is already active");
