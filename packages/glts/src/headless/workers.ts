@@ -65,35 +65,45 @@ class ModuleWorker extends EventTarget {
 
   #dispatch<T extends Event>(event: T, handler: ((event: T) => void) | null): void {
     handler?.call(this, event);
-    this.dispatchEvent(event);
+    // Browsers report the errors nobody cancels.
+    if (this.dispatchEvent(event) && event.type === "error") console.error(Reflect.get(event, "error"));
   }
 }
 
 /**
- * A `Worker` constructor that runs module workers in Node threads and classic ones as `classic` does; `failure`, which
- * rejects with the first worker error no handler cancels, since loaders waiting on the failed task would otherwise wait
- * forever; and `dispose`, which terminates the workers it made: their threads would otherwise keep the process running.
+ * A `Worker` constructor that runs module workers in Node threads and classic ones as `classic` does, and `dispose`,
+ * which terminates the workers it made: their threads would otherwise keep the process running.
  */
-export function sessionWorkers(classic: typeof Worker): { Worker: unknown; failure: Promise<never>; dispose: () => void } {
+export function sessionWorkers(classic: typeof Worker): {
+  Worker: unknown;
+  /**
+   * Settles as `work` does, or rejects first with an error event of the workers that no listener cancels, since a load
+   * waiting on the failed task would never settle. Other error events are logged, as browsers do.
+   */
+  race: <T>(work: Promise<T>) => Promise<T>;
+  dispose: () => void;
+} {
   const made: { terminate(): void }[] = [];
-  let fail: (error: unknown) => void = () => {};
-  const failure = new Promise<never>((_, reject) => { fail = reject; });
-  // Rejections after the session settled have nobody to reach.
-  failure.catch(() => {});
+  let fail: ((error: unknown) => void) | undefined;
   function create(url: string | URL, options?: WorkerOptions): object {
     const worker = options?.type === "module" ? new ModuleWorker(url) : new classic(url, options);
-    worker.addEventListener("error", (event) => {
-      if (event.defaultPrevented) return;
-      // Reported as the session's failure rather than logged.
-      event.preventDefault();
+    // Decided after every listener ran, as the workers dispatch their error events through it.
+    const dispatch = worker.dispatchEvent.bind(worker);
+    worker.dispatchEvent = (event) => {
+      const uncancelled = dispatch(event);
+      if (!uncancelled || event.type !== "error" || !fail) return uncancelled;
       fail("error" in event ? event.error : event);
-    });
+      return false;
+    };
     made.push(worker);
     return worker;
   }
   return {
     Worker: create,
-    failure,
+    race: async (work) => {
+      try { return await new Promise((resolve, reject) => { fail = reject; work.then(resolve, reject); }); }
+      finally { fail = undefined; }
+    },
     dispose: () => { for (const worker of made) worker.terminate(); },
   };
 }

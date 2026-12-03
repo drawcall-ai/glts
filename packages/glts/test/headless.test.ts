@@ -150,22 +150,23 @@ it("ends the classic and module workers a session leaves running", async () => {
   expect(messages).toBe(ended);
 });
 
-it("fails with the worker errors no handler cancels", async () => {
+it("fails with the worker errors no listener cancels", async () => {
   const throwing = "onmessage = () => { throw new Error('decode failed'); };";
   const module = join(directory, "throwing.js");
   await writeFile(module, throwing);
   for (const [url, type] of [[`data:text/javascript,${encodeURIComponent(throwing)}`, "classic"], [pathToFileURL(module), "module"]] as const) {
-    await expect(withHeadless(options, async () => {
-      new Worker(url, { type }).postMessage(0);
-      await new Promise(() => {});
-    })).rejects.toThrow("decode failed");
+    const failing = (cancel: boolean) => withHeadless(options, async () => {
+      const worker = new Worker(url, { type });
+      const failed = new Promise((resolve) => worker.addEventListener("error", (event) => {
+        if (cancel) event.preventDefault();
+        resolve(undefined);
+      }));
+      worker.postMessage(0);
+      await failed;
+    });
+    await expect(failing(false)).rejects.toThrow("decode failed");
+    await expect(failing(true)).resolves.toBeUndefined();
   }
-  await withHeadless(options, async () => {
-    const worker = new Worker(`data:text/javascript,${encodeURIComponent(throwing)}`);
-    const handled = new Promise((resolve) => { worker.onerror = (event) => { event.preventDefault(); resolve(undefined); }; });
-    worker.postMessage(0);
-    await handled;
-  });
 });
 
 /** A WebGPU renderer on `canvas` and an orthographic camera viewing the unit square at the origin. */

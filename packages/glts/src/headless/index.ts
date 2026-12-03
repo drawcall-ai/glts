@@ -89,7 +89,8 @@ async function run<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas
     if (options.resolveURL) manager.setURLModifier(options.resolveURL);
     const loader = new GLTSLoader(manager, options.loader);
     cleanups.push(() => loader.dispose());
-    return await Promise.race([use(loader, canvas), workers.failure]);
+    // After a worker failure, `use` is abandoned: it may wait on the failed task forever.
+    return await workers.race(use(loader, canvas));
   } catch (error) {
     failures.push(error);
     throw error;

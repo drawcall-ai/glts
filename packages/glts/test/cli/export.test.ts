@@ -69,7 +69,6 @@ it("embeds PNG images from DataTexture and combines PBR maps without modifying o
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const json: unknown = JSON.parse(new TextDecoder().decode(data.subarray(20, 20 + view.getUint32(12, true))));
   expect(json).toMatchObject({ images: [{ mimeType: "image/png" }, { mimeType: "image/png" }] });
-  vi.stubGlobal("self", globalThis);
   vi.stubGlobal("createImageBitmap", async (blob: Blob) => loadImage(Buffer.from(await blob.arrayBuffer())));
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, "");
   gltf.scene.traverse((object) => {
