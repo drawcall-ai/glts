@@ -56,7 +56,7 @@ In a Vite app, add `glts()` from `@drawcall/glts/vite` to the plugins: public sc
 
 ## CLI
 
-Render a `.glts` asset to PNG or export it to GLB (Node.js 22.18+ or 24.11+):
+Render a `.glts` asset to PNG or export it to GLB:
 
 ```sh
 npx drawcall glts render asset.glts -o preview.png

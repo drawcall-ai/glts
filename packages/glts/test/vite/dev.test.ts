@@ -36,7 +36,9 @@ beforeAll(async () => {
     root: temp,
     base: "/app/",
     plugins: [glts()],
-    server: { port: 0 },
+    // `localhost` has two addresses and the server listens on one; its type check can block the event loop past fetch's
+    // 250 ms attempt at that one, and fetch then falls back to the other.
+    server: { host: "127.0.0.1", port: 0 },
   });
   // The dependency optimizer only settles, and lets the server close, once it listens.
   await server.listen();

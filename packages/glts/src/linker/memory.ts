@@ -25,6 +25,8 @@ export function memoryModuleURL(source: string): string {
   if (typeof process === "undefined" || !isNode()) throw new Error("Memory module URLs are only available in Node.js");
   // The headless session's hooks (headless/index.ts) resolve the bare imports of modules with a `data:` URL against the
   // project, so these URLs stay `data:`; these hooks serve memory URLs before or after those, whichever registered last.
+  // Both load hooks call `next`, which on Node.js versions below the package's engines throws for CommonJS modules
+  // while `module.register()` hooks such as tsx's are active.
   hooks ??= process.getBuiltinModule("node:module").registerHooks({
     resolve: (specifier, context, next) => memorySources.has(specifier) ? { url: specifier, shortCircuit: true } : next(specifier, context),
     load: (url, context, next) => {
