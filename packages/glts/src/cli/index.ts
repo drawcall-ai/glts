@@ -54,7 +54,8 @@ catch (error) {
   process.exitCode = 1;
 }
 // A failed command ends once its output is flushed: a script that threw midway can leave timers it started running,
-// such as a setInterval whose onDispose it never reached, and they would keep Node.js alive.
+// such as a setInterval whose onDispose it never reached, and work abandoned after a worker failure can still be
+// pending; either would keep Node.js alive.
 if (process.exitCode) {
   const flushed = (stream: NodeJS.WriteStream) => new Promise<void>((resolve) => stream.write("", () => resolve()));
   await Promise.all([flushed(process.stdout), flushed(process.stderr)]);

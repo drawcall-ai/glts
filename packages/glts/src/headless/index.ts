@@ -9,7 +9,7 @@ import { GLTSLoader } from "../loader/index.js";
 import type { GLTSLoaderOptions } from "../types.js";
 import { canvasClass } from "./canvas.js";
 import { setGlobals } from "./globals.js";
-import { moduleWorkers } from "./workers.js";
+import { sessionWorkers } from "./workers.js";
 
 interface HeadlessOptions {
   /** Native packages resolve from this file or project directory. */
@@ -26,7 +26,8 @@ let active = false;
 
 /**
  * Supplies the Node asset-loading environment of CLI rendering and export: a WebGPU canvas, file fetches, a
- * document making 2D canvases, OffscreenCanvas, ImageBitmaps they draw, and module workers.
+ * document making 2D canvases, OffscreenCanvas, ImageBitmaps they draw, and workers, module ones included, that end
+ * with the session and fail it with the errors no listener cancels.
  */
 export async function withHeadless<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas: GPUCanvas) => Promise<T>): Promise<T> {
   if (active) throw new Error("A headless GLTS session is already active");
@@ -82,14 +83,15 @@ async function run<T>(options: HeadlessOptions, use: (loader: GLTSLoader, canvas
     cleanups.push(() => hooks.deregister());
     const canvas = await createCanvas(options.size, options.size);
     cleanups.push(() => canvas.dispose());
-    // The canvas installs a classic Worker, which this extends until it is disposed.
-    const workers = moduleWorkers(Reflect.get(globalThis, "Worker"));
+    // Classic workers run as the global Worker does, which @drawcall/webgpu adds where missing.
+    const workers = sessionWorkers(globalThis.Worker);
     cleanups.push(workers.dispose, setGlobals({ Worker: workers.Worker }));
     const manager = new LoadingManager();
     if (options.resolveURL) manager.setURLModifier(options.resolveURL);
     const loader = new GLTSLoader(manager, options.loader);
     cleanups.push(() => loader.dispose());
-    return await use(loader, canvas);
+    // After a worker failure, `use` is abandoned: it may wait on the failed task forever.
+    return await workers.race(use(loader, canvas));
   } catch (error) {
     failures.push(error);
     throw error;

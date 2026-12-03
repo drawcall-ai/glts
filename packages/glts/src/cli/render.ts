@@ -117,7 +117,7 @@ class HeldTime extends THREE.InspectorBase {
 
 /** Resolves once the GPU ran all work submitted to the device `canvas` was configured with. */
 async function finished(canvas: Canvas): Promise<void> {
-  const device = canvas.getContext("webgpu")?.getConfiguration()?.device;
+  const device = canvas.getContext("webgpu").getConfiguration()?.device;
   if (!device) throw new Error("The headless canvas is not configured.");
   await device.queue.onSubmittedWorkDone();
 }

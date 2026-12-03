@@ -46,9 +46,7 @@ function adapt(context: Native.SKRSContext2D): void {
   const { drawImage, getImageData } = context;
   Object.defineProperty(context, "drawImage", {
     value: (image: unknown, ...rest: number[]): void => {
-      // Outside a headless session, such as when exporting a scene directly, there is no ImageBitmap.
-      const bitmap = typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap;
-      Reflect.apply(drawImage, context, [bitmap ? canvasOf(image) : image, ...rest]);
+      Reflect.apply(drawImage, context, [image instanceof ImageBitmap ? canvasOf(image) : image, ...rest]);
     },
   });
   Object.defineProperty(context, "getImageData", {
